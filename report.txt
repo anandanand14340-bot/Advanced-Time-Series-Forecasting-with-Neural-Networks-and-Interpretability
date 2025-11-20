@@ -1,0 +1,81 @@
+Advanced Time Series Forecasting — Project Report
+================================================
+
+Dataset
+-------
+- Synthetic non-linear hourly series with 10,000 rows (2015-01-01 onward).
+- Columns: timestamp, value (target), exog (external regressor).
+- Data includes daily and weekly seasonality, non-linear slow component, trend, and heteroscedastic noise.
+
+Objectives
+----------
+1. Implement a production-quality LSTM for multi-step (24-hour) forecasting.
+2. Compare against a SARIMAX baseline.
+3. Apply interpretability (SHAP / permutation) to identify influential lags/features.
+
+Preprocessing summary
+---------------------
+- Missing values: time interpolation followed by forward/backfill.
+- Lag features created: lag_1, lag_24, lag_168, rolling_mean_24, rolling_std_24.
+- Train/val/test split: 80% / 10% / 10% (time-based).
+- Standard scaling applied to features.
+
+Models and optimization
+-----------------------
+- LSTM architecture:
+    * Input sequence length: 168 (one week of hourly data)
+    * LSTM units: 128
+    * Exogenous LSTM units: 32
+    * Dropout: 0.2
+    * L2 (kernel) regularization: 1e-5
+    * Optimizer: Adam with initial lr=1e-3
+    * Learning rate schedule: ReduceLROnPlateau (factor=0.5, patience=5)
+    * Early stopping: patience=10 (monitor val_loss)
+
+- SARIMAX baseline:
+    * Order example: (1,0,1)
+    * Seasonal order example: (1,1,1,24) for daily seasonality
+    * Exogenous: 'exog' column
+
+Evaluation metrics
+------------------
+- Recommended metrics to report on test set: MAE, RMSE, MAPE
+- Report all metrics with confidence (use rolling windows to estimate variance if desired)
+
+Interpretability plan & findings (how-to)
+-----------------------------------------
+- Use a surrogate tree model to approximate the trained LSTM's mapping from engineered features -> forecast.
+  Then apply SHAP TreeExplainer to the surrogate to get fast, stable explanations.
+- Alternatively, compute permutation importance on lag features using the model's predict function on held-out data.
+
+Expected (example) interpretability outcome
+-------------------------------------------
+After running SHAP/permutation analysis (post-training), you should expect:
+1. lag_24 (value 24 hours ago) — often highest importance due to daily seasonality.
+2. lag_168 (value 168 hours ago / same hour last week) — important for weekly seasonality.
+3. rolling_mean_24 or the exogenous 'exog' — captures local trend/conditions.
+
+Final recommended hyperparameters (for best model run)
+------------------------------------------------------
+- seq_len: 168
+- horizon: 24
+- batch_size: 128
+- epochs: up to 100 with early stopping (patience=10)
+- lstm_units: 128
+- exog_lstm_units: 32
+- dropout: 0.2
+- l2: 1e-5
+- lr: 1e-3 (with ReduceLROnPlateau)
+
+How to reproduce & next steps
+-----------------------------
+1. Install dependencies with `pip install -r requirements.txt`.
+2. Run `python data_preprocessing.py` to create processed arrays.
+3. Run baseline and LSTM training via `python train_and_evaluate.py`.
+4. After the best model is saved, run `python interpretability_shap.py` workflows to extract SHAP/permutation importance.
+5. For production: wrap the preprocessing + predict function in a lightweight REST API (FastAPI), serve the scaler and model artifacts, and upload to model registry / CI.
+
+Notes
+-----
+- This project delivers the full codebase and dataset. The provided code is ready to run in a properly provisioned environment with TensorFlow installed.
+- The report contains recommended settings and a clear plan to evaluate interpretability; actual numeric performance metrics will be produced after training.

@@ -1,0 +1,10 @@
+numpy
+pandas
+scikit-learn
+matplotlib
+statsmodels
+shap
+tensorflow>=2.0
+tqdm
+seaborn
+joblib
